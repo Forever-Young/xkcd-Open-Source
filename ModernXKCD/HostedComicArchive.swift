@@ -16,24 +16,24 @@ struct HostedComicArchive: Decodable, Sendable {
     let downloads: [Page]?
 
     private struct Configuration: Decodable {
-        let archiveOrigin: URL
-        let historicalArchiveOrigin: URL?
+        let archiveOrigin: String
+        let historicalArchiveOrigin: String?
     }
 
     private static let configuration: Configuration? = {
         guard let file = Bundle.main.url(forResource: "ReaderConfiguration", withExtension: "plist"),
-              let data = try? Data(contentsOf: file),
-              let config = try? PropertyListDecoder().decode(Configuration.self, from: data),
-              isHTTPSOrigin(config.archiveOrigin) else { return nil }
-        return config
+              let data = try? Data(contentsOf: file) else { return nil }
+        return try? PropertyListDecoder().decode(Configuration.self, from: data)
     }()
 
-    static var isConfigured: Bool { configuration != nil }
-    private static var origin: URL? { configuration?.archiveOrigin }
+    static var isConfigured: Bool { origin != nil }
+    private static var origin: URL? { validatedOrigin(configuration?.archiveOrigin) }
 
-    private static func isHTTPSOrigin(_ url: URL) -> Bool {
-        url.scheme == "https" && url.host != nil && url.user == nil && url.password == nil &&
-            url.query == nil && url.fragment == nil && ["", "/"].contains(url.path)
+    private static func validatedOrigin(_ value: String?) -> URL? {
+        guard let value, let url = URL(string: value),
+              url.scheme == "https", url.host != nil, url.user == nil, url.password == nil,
+              url.query == nil, url.fragment == nil, ["", "/"].contains(url.path) else { return nil }
+        return url
     }
 
     static func decode(_ data: Data) throws -> Self {
@@ -86,8 +86,7 @@ struct HostedComicArchive: Decodable, Sendable {
 
     func fetchDownload(_ page: Page) async throws -> [Comic] {
         if page.path.hasPrefix("/v1/downloads/historical-"),
-           let mirror = Self.configuration?.historicalArchiveOrigin,
-           Self.isHTTPSOrigin(mirror) {
+           let mirror = Self.validatedOrigin(Self.configuration?.historicalArchiveOrigin) {
             do {
                 return try decodeRecords(try await Self.fetch(page.path, origin: mirror), in: page)
             } catch {
