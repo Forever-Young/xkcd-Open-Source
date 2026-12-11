@@ -4,13 +4,13 @@ An unofficial reader for Randall Munroe’s xkcd. Browse the archive, jump to a 
 
 ## Build
 
-Open `XKCDReader.xcodeproj`, select **Public**, and build for iOS 17 or later. To install on a physical device, choose your own signing team and bundle identifier. Regenerate the project with `xcodegen generate` after changing `project.yml`.
+Open `XKCDReader.xcodeproj`, select **XKCDReader**, and build for iOS 17 or later. To install on a physical device, choose your own signing team and bundle identifier. Regenerate the project with `xcodegen generate` after changing `project.yml`.
 
-The app requests shared archive metadata over HTTPS. Image URLs and original comic links point to xkcd. When the metadata host is unavailable, the reader automatically checks the latest comic directly from xkcd with a per-install cooldown. Saved comics and reading state remain available.
+The app can use a shared archive over HTTPS. To use your own host, create an untracked `ModernXKCD/ReaderConfiguration.plist` with the string key `archiveOrigin` set to your HTTPS origin, then run `xcodegen generate`. Serve the schema-version-1 manifest at `/v1/manifest.json` and the numbered pages it references. The format is defined in [HostedComicArchive.swift](ModernXKCD/HostedComicArchive.swift). Without this file, the app checks only the latest comic directly from xkcd. Image URLs and original comic links point to xkcd. When the metadata host is unavailable, the reader automatically checks the latest comic directly from xkcd with a per-install cooldown. Saved comics and reading state remain available.
 
 ## Credits
 
-The original iOS reader was created by Michael Amaral. The code is available under the [MIT license](LICENSE.txt). Comics and accompanying text are by Randall Munroe under [xkcd’s license](https://xkcd.com/license.html). The bundled handwriting font comes from [xkcd-font](https://github.com/ipython/xkcd-font) and is distributed under [CC BY-NC 3.0](https://creativecommons.org/licenses/by-nc/3.0/).
+The [original iOS reader](https://github.com/mamaral/xkcd-Open-Source) was created by Michael Amaral. The code is available under the [MIT license](LICENSE.txt). Comics and accompanying text are by Randall Munroe under [xkcd’s license](https://xkcd.com/license.html). The bundled handwriting font comes from [xkcd-font](https://github.com/ipython/xkcd-font) and is distributed under [CC BY-NC 3.0](https://creativecommons.org/licenses/by-nc/3.0/).
 
 ## Optional notifications
 

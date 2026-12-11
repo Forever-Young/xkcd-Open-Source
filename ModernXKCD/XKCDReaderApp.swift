@@ -244,7 +244,7 @@ final class ComicLibrary: ObservableObject {
     var hasMissingComics: Bool { nextMissingNumber != nil }
 
     private var nextMissingNumber: Int? {
-        guard let archive = hostedArchive else { return nil }
+        guard HostedComicArchive.isConfigured, let archive = hostedArchive else { return nil }
         return stride(from: archive.latest.num, through: archive.earliest, by: -1)
             .first { !archive.missing.contains($0) && comics[$0] == nil }
     }
@@ -252,7 +252,7 @@ final class ComicLibrary: ObservableObject {
 
     func comic(number: Int) async -> Comic? {
         if let cached = comics[number] { return cached }
-        guard let archive = hostedArchive,
+        guard HostedComicArchive.isConfigured, let archive = hostedArchive,
               !archive.missing.contains(number),
               let page = archive.pages.first(where: { ($0.first...$0.last).contains(number) })
         else { return nil }

@@ -7,38 +7,38 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		47AC7B3FD56DE6794C8739BA /* xkcd.otf in Resources */ = {isa = PBXBuildFile; fileRef = 5909213070B7AAA83C0C0592 /* xkcd.otf */; };
-		699889C74E4C821E238EB8E5 /* XKCDReaderApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A868DA9A794A5CC085DB75E /* XKCDReaderApp.swift */; };
-		6B32C062AE60F4F54E090EE5 /* HostedComicArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40C989C094819787D14D427D /* HostedComicArchive.swift */; };
-		7F51D9B43DB658DCBC987DC0 /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = CE57A9CE9FFAD88D8B7CFA20 /* FirebaseMessaging */; };
-		85106EF2195EB908DC64FAC6 /* ComicNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = 943065360868F946C0A3A3FE /* ComicNotifications.swift */; };
-		B0DBDEDC36041C361A567B6D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B89A5F9D73CADABDEE8B1D1C /* Assets.xcassets */; };
-		B4A6088EEE2EA826D7FF846F /* ZoomableComicImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC8D73BEB60829C6FFD56461 /* ZoomableComicImage.swift */; };
-		C14BE671DF0FB896F47DFFAD /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = E3C5DE6EEE7B36D2426CB327 /* PrivacyInfo.xcprivacy */; };
-		C3F49621BD30C737855B5C8B /* ComicViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 269BA57C2A4B4F6792ECE487 /* ComicViews.swift */; };
-		C739D1315B1E15B80994C8C3 /* LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = F89403051439306D93861FDA /* LICENSE.txt */; };
+		0AB8839297A62E6DD56EB22E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B89A5F9D73CADABDEE8B1D1C /* Assets.xcassets */; };
+		0E05897B42C1727FCEAA6602 /* ComicViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 269BA57C2A4B4F6792ECE487 /* ComicViews.swift */; };
+		0E8D03D04ECD9AAF888A798C /* LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = F89403051439306D93861FDA /* LICENSE.txt */; };
+		19C715FF474901662C6A7261 /* HostedComicArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40C989C094819787D14D427D /* HostedComicArchive.swift */; };
+		2EDEE3312B399C1481F0D27C /* XKCDReaderApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A868DA9A794A5CC085DB75E /* XKCDReaderApp.swift */; };
+		663E238C61956CF5D198CA1E /* ZoomableComicImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC8D73BEB60829C6FFD56461 /* ZoomableComicImage.swift */; };
+		C13FE758E0745F6177E35B09 /* xkcd.otf in Resources */ = {isa = PBXBuildFile; fileRef = 5909213070B7AAA83C0C0592 /* xkcd.otf */; };
+		E1A73A5E709A44CBB45D6429 /* ComicNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = 943065360868F946C0A3A3FE /* ComicNotifications.swift */; };
+		EE8F56D97058D766D83103F6 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = E3C5DE6EEE7B36D2426CB327 /* PrivacyInfo.xcprivacy */; };
+		F369CEC96872E2FFF392A229 /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = 942E48B98A6B73A281334081 /* FirebaseMessaging */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		0C3FB9F2CDF5FA509D48F6E7 /* XKCDReaderPublic.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = XKCDReaderPublic.entitlements; sourceTree = "<group>"; };
 		269BA57C2A4B4F6792ECE487 /* ComicViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComicViews.swift; sourceTree = "<group>"; };
 		2A868DA9A794A5CC085DB75E /* XKCDReaderApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XKCDReaderApp.swift; sourceTree = "<group>"; };
 		40C989C094819787D14D427D /* HostedComicArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostedComicArchive.swift; sourceTree = "<group>"; };
 		5909213070B7AAA83C0C0592 /* xkcd.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = xkcd.otf; sourceTree = "<group>"; };
+		63D512C8818A83FF1731D49A /* XKCDReader.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = XKCDReader.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		80F084D2A3549CE9456DFA4F /* XKCDReader.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = XKCDReader.entitlements; sourceTree = "<group>"; };
 		943065360868F946C0A3A3FE /* ComicNotifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComicNotifications.swift; sourceTree = "<group>"; };
 		B89A5F9D73CADABDEE8B1D1C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		B8A94B1DD4BB96296745102A /* XKCDReaderPublic.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = XKCDReaderPublic.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E3C5DE6EEE7B36D2426CB327 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		EC8D73BEB60829C6FFD56461 /* ZoomableComicImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZoomableComicImage.swift; sourceTree = "<group>"; };
 		F89403051439306D93861FDA /* LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE.txt; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		0D106A0E880EEB2557825AE3 /* Frameworks */ = {
+		B6296D7307AA6CAA143CA03F /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				7F51D9B43DB658DCBC987DC0 /* FirebaseMessaging in Frameworks */,
+				F369CEC96872E2FFF392A229 /* FirebaseMessaging in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -48,7 +48,7 @@
 		7B28C62E15739C077050661B /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				B8A94B1DD4BB96296745102A /* XKCDReaderPublic.app */,
+				63D512C8818A83FF1731D49A /* XKCDReader.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -71,8 +71,8 @@
 				40C989C094819787D14D427D /* HostedComicArchive.swift */,
 				E3C5DE6EEE7B36D2426CB327 /* PrivacyInfo.xcprivacy */,
 				5909213070B7AAA83C0C0592 /* xkcd.otf */,
+				80F084D2A3549CE9456DFA4F /* XKCDReader.entitlements */,
 				2A868DA9A794A5CC085DB75E /* XKCDReaderApp.swift */,
-				0C3FB9F2CDF5FA509D48F6E7 /* XKCDReaderPublic.entitlements */,
 				EC8D73BEB60829C6FFD56461 /* ZoomableComicImage.swift */,
 			);
 			path = ModernXKCD;
@@ -81,24 +81,24 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		64ED42A5A32D2C435CAAD33A /* XKCDReaderPublic */ = {
+		3E55C4E0B4D16FF3EFFD0D7B /* XKCDReader */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = C5892640E67A3B45BEF47A92 /* Build configuration list for PBXNativeTarget "XKCDReaderPublic" */;
+			buildConfigurationList = F50A1A9DB211A8A381A80E9F /* Build configuration list for PBXNativeTarget "XKCDReader" */;
 			buildPhases = (
-				A802AF95EDC6DC6B5A444034 /* Sources */,
-				4220E7EFD11CB00B24A628AE /* Resources */,
-				0D106A0E880EEB2557825AE3 /* Frameworks */,
+				9D1EB0E35E660BFBD77E1E26 /* Sources */,
+				8DCA18653A6C06861064DC6D /* Resources */,
+				B6296D7307AA6CAA143CA03F /* Frameworks */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 			);
-			name = XKCDReaderPublic;
+			name = XKCDReader;
 			packageProductDependencies = (
-				CE57A9CE9FFAD88D8B7CFA20 /* FirebaseMessaging */,
+				942E48B98A6B73A281334081 /* FirebaseMessaging */,
 			);
-			productName = XKCDReaderPublic;
-			productReference = B8A94B1DD4BB96296745102A /* XKCDReaderPublic.app */;
+			productName = XKCDReader;
+			productReference = 63D512C8818A83FF1731D49A /* XKCDReader.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -110,7 +110,7 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
-					64ED42A5A32D2C435CAAD33A = {
+					3E55C4E0B4D16FF3EFFD0D7B = {
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -132,35 +132,35 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				64ED42A5A32D2C435CAAD33A /* XKCDReaderPublic */,
+				3E55C4E0B4D16FF3EFFD0D7B /* XKCDReader */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		4220E7EFD11CB00B24A628AE /* Resources */ = {
+		8DCA18653A6C06861064DC6D /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				B0DBDEDC36041C361A567B6D /* Assets.xcassets in Resources */,
-				C739D1315B1E15B80994C8C3 /* LICENSE.txt in Resources */,
-				C14BE671DF0FB896F47DFFAD /* PrivacyInfo.xcprivacy in Resources */,
-				47AC7B3FD56DE6794C8739BA /* xkcd.otf in Resources */,
+				0AB8839297A62E6DD56EB22E /* Assets.xcassets in Resources */,
+				0E8D03D04ECD9AAF888A798C /* LICENSE.txt in Resources */,
+				EE8F56D97058D766D83103F6 /* PrivacyInfo.xcprivacy in Resources */,
+				C13FE758E0745F6177E35B09 /* xkcd.otf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		A802AF95EDC6DC6B5A444034 /* Sources */ = {
+		9D1EB0E35E660BFBD77E1E26 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				85106EF2195EB908DC64FAC6 /* ComicNotifications.swift in Sources */,
-				C3F49621BD30C737855B5C8B /* ComicViews.swift in Sources */,
-				6B32C062AE60F4F54E090EE5 /* HostedComicArchive.swift in Sources */,
-				699889C74E4C821E238EB8E5 /* XKCDReaderApp.swift in Sources */,
-				B4A6088EEE2EA826D7FF846F /* ZoomableComicImage.swift in Sources */,
+				E1A73A5E709A44CBB45D6429 /* ComicNotifications.swift in Sources */,
+				0E05897B42C1727FCEAA6602 /* ComicViews.swift in Sources */,
+				19C715FF474901662C6A7261 /* HostedComicArchive.swift in Sources */,
+				2EDEE3312B399C1481F0D27C /* XKCDReaderApp.swift in Sources */,
+				663E238C61956CF5D198CA1E /* ZoomableComicImage.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -225,25 +225,6 @@
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Release;
-		};
-		573CE5D81F5F2999A07DF1F8 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_ENTITLEMENTS = ModernXKCD/XKCDReaderPublic.entitlements;
-				CODE_SIGN_IDENTITY = "iPhone Developer";
-				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = "ModernXKCD/Public-Info.plist";
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-				);
-				PRODUCT_BUNDLE_IDENTIFIER = "name.f-y.xkcdreader";
-				SDKROOT = iphoneos;
-				TARGETED_DEVICE_FAMILY = "1,2";
-				XKCD_NOTIFICATION_TOPIC = "xkcd-new-comics";
 			};
 			name = Release;
 		};
@@ -315,14 +296,33 @@
 			};
 			name = Debug;
 		};
-		C63651D91C73D646F110D49C /* Debug */ = {
+		7DD9577DC13149476CC09914 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_ENTITLEMENTS = ModernXKCD/XKCDReaderPublic.entitlements;
+				CODE_SIGN_ENTITLEMENTS = ModernXKCD/XKCDReader.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = "ModernXKCD/Public-Info.plist";
+				INFOPLIST_FILE = ModernXKCD/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "name.f-y.xkcdreader";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				XKCD_NOTIFICATION_TOPIC = "xkcd-new-comics";
+			};
+			name = Release;
+		};
+		F80D4AE147120731D16637F0 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = ModernXKCD/XKCDReader.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ModernXKCD/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -337,11 +337,11 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		C5892640E67A3B45BEF47A92 /* Build configuration list for PBXNativeTarget "XKCDReaderPublic" */ = {
+		F50A1A9DB211A8A381A80E9F /* Build configuration list for PBXNativeTarget "XKCDReader" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				C63651D91C73D646F110D49C /* Debug */,
-				573CE5D81F5F2999A07DF1F8 /* Release */,
+				F80D4AE147120731D16637F0 /* Debug */,
+				7DD9577DC13149476CC09914 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
@@ -369,7 +369,7 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		CE57A9CE9FFAD88D8B7CFA20 /* FirebaseMessaging */ = {
+		942E48B98A6B73A281334081 /* FirebaseMessaging */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = A2D032BC9425D3B779C6AB50 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseMessaging;

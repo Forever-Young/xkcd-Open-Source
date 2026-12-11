@@ -15,12 +15,12 @@ packages:
     url: https://github.com/firebase/firebase-ios-sdk.git
     exactVersion: 13.3.0
 targets:
-  XKCDReaderPublic:
+  XKCDReader:
     type: application
     platform: iOS
     sources:
       - path: ModernXKCD
-        excludes: [Public-Info.plist]
+        excludes: [Info.plist]
       - path: LICENSE.txt
         buildPhase: resources
     dependencies:
@@ -31,12 +31,12 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: name.f-y.xkcdreader
         GENERATE_INFOPLIST_FILE: NO
         XKCD_NOTIFICATION_TOPIC: xkcd-new-comics
-        INFOPLIST_FILE: ModernXKCD/Public-Info.plist
-        CODE_SIGN_ENTITLEMENTS: ModernXKCD/XKCDReaderPublic.entitlements
+        INFOPLIST_FILE: ModernXKCD/Info.plist
+        CODE_SIGN_ENTITLEMENTS: ModernXKCD/XKCDReader.entitlements
 schemes:
-  Public:
+  XKCDReader:
     build:
       targets:
-        XKCDReaderPublic: all
+        XKCDReader: all
     archive:
       config: Release

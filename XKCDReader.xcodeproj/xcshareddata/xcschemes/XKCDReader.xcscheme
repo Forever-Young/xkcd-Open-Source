@@ -16,9 +16,9 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "64ED42A5A32D2C435CAAD33A"
-               BuildableName = "XKCDReaderPublic.app"
-               BlueprintName = "XKCDReaderPublic"
+               BlueprintIdentifier = "3E55C4E0B4D16FF3EFFD0D7B"
+               BuildableName = "XKCDReader.app"
+               BlueprintName = "XKCDReader"
                ReferencedContainer = "container:XKCDReader.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
@@ -33,9 +33,9 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "64ED42A5A32D2C435CAAD33A"
-            BuildableName = "XKCDReaderPublic.app"
-            BlueprintName = "XKCDReaderPublic"
+            BlueprintIdentifier = "3E55C4E0B4D16FF3EFFD0D7B"
+            BuildableName = "XKCDReader.app"
+            BlueprintName = "XKCDReader"
             ReferencedContainer = "container:XKCDReader.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
@@ -56,9 +56,9 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "64ED42A5A32D2C435CAAD33A"
-            BuildableName = "XKCDReaderPublic.app"
-            BlueprintName = "XKCDReaderPublic"
+            BlueprintIdentifier = "3E55C4E0B4D16FF3EFFD0D7B"
+            BuildableName = "XKCDReader.app"
+            BlueprintName = "XKCDReader"
             ReferencedContainer = "container:XKCDReader.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
@@ -73,9 +73,9 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "64ED42A5A32D2C435CAAD33A"
-            BuildableName = "XKCDReaderPublic.app"
-            BlueprintName = "XKCDReaderPublic"
+            BlueprintIdentifier = "3E55C4E0B4D16FF3EFFD0D7B"
+            BuildableName = "XKCDReader.app"
+            BlueprintName = "XKCDReader"
             ReferencedContainer = "container:XKCDReader.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
