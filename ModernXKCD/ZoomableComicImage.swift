@@ -1,6 +1,58 @@
 import SwiftUI
 import UIKit
 
+enum ComicImageLoader {
+    private static let session: URLSession = {
+        let configuration = URLSessionConfiguration.default
+        configuration.urlCache = URLCache(
+            memoryCapacity: 8 * 1024 * 1024,
+            diskCapacity: 64 * 1024 * 1024,
+            directory: nil
+        )
+        return URLSession(configuration: configuration)
+    }()
+
+    static func data(from url: URL) async throws -> Data {
+        let (data, response) = try await session.data(from: url)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+            throw URLError(.badServerResponse)
+        }
+        return data
+    }
+}
+
+struct ComicThumbnail: View {
+    let url: URL?
+    @State private var image: UIImage?
+    @State private var failed = false
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image).resizable().aspectRatio(contentMode: .fit)
+                    .frame(maxWidth: .infinity).padding(9)
+            } else if url == nil || failed {
+                Image(systemName: "photo").frame(maxWidth: .infinity).frame(height: 150)
+            } else {
+                ProgressView().frame(maxWidth: .infinity).frame(height: 150)
+            }
+        }
+        .task(id: url) {
+            image = nil
+            failed = false
+            guard let url else { return }
+            do {
+                let data = try await ComicImageLoader.data(from: url)
+                try Task.checkCancellation()
+                image = UIImage(data: data)
+                failed = image == nil
+            } catch {
+                if !Task.isCancelled { failed = true }
+            }
+        }
+    }
+}
+
 struct ZoomableComicImage: UIViewRepresentable {
     let url: URL
 
@@ -25,7 +77,7 @@ struct ZoomableComicImage: UIViewRepresentable {
         view.zoomScale = 1
         context.coordinator.task = Task { @MainActor [weak view] in
             do {
-                let (data, _) = try await URLSession.shared.data(from: url)
+                let data = try await ComicImageLoader.data(from: url)
                 guard !Task.isCancelled, let image = UIImage(data: data),
                       context.coordinator.loadedURL == url else { return }
                 view?.imageView.image = image

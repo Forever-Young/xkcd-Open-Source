@@ -3,33 +3,6 @@ import SwiftUI
 private let ink = Color.black
 private let paperBlue = Color(red: 0.61, green: 0.69, blue: 0.82)
 
-private struct ComicWaterfall: Layout {
-    var spacing: CGFloat = 9
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? 390
-        let columnWidth = (width - spacing) / 2
-        var heights = [CGFloat.zero, CGFloat.zero]
-        for subview in subviews {
-            let column = heights[0] <= heights[1] ? 0 : 1
-            let height = subview.sizeThatFits(.init(width: columnWidth, height: nil)).height
-            heights[column] += height + spacing
-        }
-        return CGSize(width: width, height: max((heights.max() ?? 0) - spacing, 0))
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let columnWidth = (bounds.width - spacing) / 2
-        var heights = [CGFloat.zero, CGFloat.zero]
-        for subview in subviews {
-            let column = heights[0] <= heights[1] ? 0 : 1
-            let height = subview.sizeThatFits(.init(width: columnWidth, height: nil)).height
-            subview.place(at: CGPoint(x: bounds.minX + CGFloat(column) * (columnWidth + spacing), y: bounds.minY + heights[column]), proposal: .init(width: columnWidth, height: height))
-            heights[column] += height + spacing
-        }
-    }
-}
-
 struct ComicLibraryView: View {
     @ObservedObject private var notifications = ComicNotifications.shared
     @EnvironmentObject private var library: ComicLibrary
@@ -74,6 +47,10 @@ struct ComicLibraryView: View {
                         if let bookmark = library.bookmark { Button("Go to marked comic (#" + String(bookmark) + ")") { selectedNumber = bookmark } }
                         Button("Mark all comics as read") { library.markAllAsRead() }
                         Button("Change read status…") { showReadRange = true }
+                        if library.canDownloadArchive {
+                            Button("Download all comic metadata") { Task { await library.downloadArchive() } }
+                                .disabled(library.isLoading)
+                        }
                         Button("About") { showSettings = true }
                     } label: {
                         Image(systemName: "line.3.horizontal").font(.system(size: 25, weight: .medium)).frame(width: 44, height: 52)
@@ -95,9 +72,11 @@ struct ComicLibraryView: View {
                     VStack(spacing: 10) {
                         if let error = library.errorMessage {
                             Text(error).font(.footnote).foregroundStyle(.red).padding(8)
-
                         }
-                        ComicWaterfall(spacing: 9) {
+                        if library.isDownloadingArchive {
+                            ProgressView("Downloading comic metadata…").padding(8)
+                        }
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 9), count: 2), spacing: 9) {
                             ForEach(Array(displayed.prefix(visibleLimit))) { comic in
                                 ComicTile(comic: comic, read: library.read.contains(comic.num), favorite: library.favorites.contains(comic.num),
                                           onOpen: { selectedNumber = comic.num }, onToggleRead: { library.toggleRead(comic.num) })
@@ -151,13 +130,7 @@ private struct ComicTile: View {
         ZStack(alignment: .bottomTrailing) {
             Color.white
             Button(action: onOpen) {
-                AsyncImage(url: comic.imageURL) { image in
-                    image.resizable().aspectRatio(contentMode: .fit)
-                        .frame(maxWidth: .infinity)
-                        .padding(9)
-                } placeholder: {
-                    ProgressView().frame(maxWidth: .infinity).frame(height: 150)
-                }
+                ComicThumbnail(url: comic.imageURL)
             }
             .buttonStyle(.plain)
             if read { Color.white.opacity(0.38).allowsHitTesting(false) }

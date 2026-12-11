@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 struct HostedComicArchive: Decodable, Sendable {
@@ -12,26 +13,28 @@ struct HostedComicArchive: Decodable, Sendable {
     let latest: Comic
     let missing: Set<Int>
     let pages: [Page]
+    let downloads: [Page]?
 
     private struct Configuration: Decodable {
         let archiveOrigin: URL
+        let historicalArchiveOrigin: URL?
     }
 
-    private static let origin: URL? = {
+    private static let configuration: Configuration? = {
         guard let file = Bundle.main.url(forResource: "ReaderConfiguration", withExtension: "plist"),
               let data = try? Data(contentsOf: file),
               let config = try? PropertyListDecoder().decode(Configuration.self, from: data),
-              config.archiveOrigin.scheme == "https",
-              config.archiveOrigin.host != nil,
-              config.archiveOrigin.user == nil,
-              config.archiveOrigin.password == nil,
-              config.archiveOrigin.query == nil,
-              config.archiveOrigin.fragment == nil,
-              ["", "/"].contains(config.archiveOrigin.path) else { return nil }
-        return config.archiveOrigin
+              isHTTPSOrigin(config.archiveOrigin) else { return nil }
+        return config
     }()
 
-    static var isConfigured: Bool { origin != nil }
+    static var isConfigured: Bool { configuration != nil }
+    private static var origin: URL? { configuration?.archiveOrigin }
+
+    private static func isHTTPSOrigin(_ url: URL) -> Bool {
+        url.scheme == "https" && url.host != nil && url.user == nil && url.password == nil &&
+            url.query == nil && url.fragment == nil && ["", "/"].contains(url.path)
+    }
 
     static func decode(_ data: Data) throws -> Self {
         let archive = try JSONDecoder().decode(Self.self, from: data)
@@ -51,6 +54,21 @@ struct HostedComicArchive: Decodable, Sendable {
             expected = page.last + 1
         }
         guard expected == archive.latest.num + 1 else { throw URLError(.cannotDecodeContentData) }
+        if let downloads = archive.downloads {
+            var next = archive.earliest
+            var kinds = Set<String>()
+            for page in downloads {
+                let historical = page.path.hasPrefix("/v1/downloads/historical-")
+                guard page.first == next, page.last >= page.first, page.last <= archive.latest.num,
+                      page.path.wholeMatch(of: #/\/v1\/downloads\/(historical|recent)-[a-f0-9]{64}\.json/#) != nil,
+                      kinds.insert(historical ? "historical" : "recent").inserted,
+                      !historical || page.first == archive.earliest else {
+                    throw URLError(.cannotDecodeContentData)
+                }
+                next = page.last + 1
+            }
+            guard next == archive.latest.num + 1 else { throw URLError(.cannotDecodeContentData) }
+        }
         return archive
     }
 
@@ -63,12 +81,31 @@ struct HostedComicArchive: Decodable, Sendable {
         guard let page = pages.first(where: { ($0.first...$0.last).contains(number) }) else {
             throw URLError(.fileDoesNotExist)
         }
+        return try decodeRecords(try await Self.fetch(page.path), in: page)
+    }
+
+    func fetchDownload(_ page: Page) async throws -> [Comic] {
+        if page.path.hasPrefix("/v1/downloads/historical-"),
+           let mirror = Self.configuration?.historicalArchiveOrigin,
+           Self.isHTTPSOrigin(mirror) {
+            do {
+                return try decodeRecords(try await Self.fetch(page.path, origin: mirror), in: page)
+            } catch {
+                try Task.checkCancellation()
+            }
+        }
+        return try decodeRecords(try await Self.fetch(page.path), in: page)
+    }
+
+    private func decodeRecords(_ data: Data, in page: Page) throws -> [Comic] {
+        let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        guard page.path.hasSuffix("-\(hash).json") else { throw URLError(.cannotDecodeContentData) }
         struct Response: Decodable {
             let first: Int
             let last: Int
             let comics: [Comic]
         }
-        let response = try JSONDecoder().decode(Response.self, from: try await Self.fetch(page.path))
+        let response = try JSONDecoder().decode(Response.self, from: data)
         let expected = Set(page.first...page.last).subtracting(missing)
         guard response.first == page.first, response.last == page.last,
               response.comics.count == expected.count,
@@ -78,8 +115,8 @@ struct HostedComicArchive: Decodable, Sendable {
         return response.comics
     }
 
-    private static func fetch(_ path: String, revalidate: Bool = false) async throws -> Data {
-        guard let origin, let url = URL(string: path, relativeTo: origin)?.absoluteURL else {
+    private static func fetch(_ path: String, revalidate: Bool = false, origin override: URL? = nil) async throws -> Data {
+        guard let origin = override ?? origin, let url = URL(string: path, relativeTo: origin)?.absoluteURL else {
             throw URLError(.badURL)
         }
         var request = URLRequest(url: url, timeoutInterval: 15)

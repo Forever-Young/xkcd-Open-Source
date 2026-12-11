@@ -39,7 +39,11 @@ struct Comic: Codable, Identifiable, Hashable {
     let month: String
     let year: String
     var id: Int { num }
-    var imageURL: URL? { URL(string: img) }
+    var imageURL: URL? {
+        guard let url = URL(string: img), url.scheme == "https", url.host == "imgs.xkcd.com",
+              !url.hasDirectoryPath else { return nil }
+        return url
+    }
     var pageURL: URL { URL(string: "https://xkcd.com/\(num)/")! }
     var date: String {
         var components = DateComponents()
@@ -88,6 +92,7 @@ final class ComicLibrary: ObservableObject {
     @Published private(set) var comics: [Int: Comic] = [:]
     @Published private(set) var latestNumber = 0
     @Published private(set) var isLoading = false
+    @Published private(set) var isDownloadingArchive = false
     @Published var errorMessage: String?
     @Published var favorites: Set<Int> {
         didSet { updateReadingState { $0.favorites.update(from: oldValue, to: favorites) } }
@@ -238,6 +243,48 @@ final class ComicLibrary: ObservableObject {
         defer { activeFetch = false; isLoading = false }
         if await comic(number: next) == nil {
             errorMessage = "Couldn’t load older comics. Try again."
+        }
+    }
+
+    var canDownloadArchive: Bool {
+        HostedComicArchive.isConfigured && hasMissingComics
+    }
+
+    func downloadArchive() async {
+        guard canDownloadArchive, !activeFetch else { return }
+        activeFetch = true
+        isLoading = true
+        isDownloadingArchive = true
+        errorMessage = nil
+        defer {
+            activeFetch = false
+            isLoading = false
+            isDownloadingArchive = false
+        }
+
+        do {
+            let (archive, data) = try await HostedComicArchive.fetchManifest(revalidate: true)
+            guard let downloads = archive.downloads else {
+                errorMessage = "The archive download isn’t available yet."
+                return
+            }
+            hostedArchive = archive
+            defaults.set(data, forKey: manifestKey)
+            storeLatest(archive.latest)
+
+            for page in downloads {
+                let range = page.first...page.last
+                guard range.contains(where: { !archive.missing.contains($0) && comics[$0] == nil }) else { continue }
+                let downloaded = try await archive.fetchDownload(page)
+                var merged = comics
+                for comic in downloaded { merged[comic.num] = comic }
+                comics = merged
+                saveComics()
+            }
+        } catch {
+            if !Task.isCancelled {
+                errorMessage = "Couldn’t finish downloading the archive. Saved comics are still available."
+            }
         }
     }
 
