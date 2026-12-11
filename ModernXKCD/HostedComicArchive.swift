@@ -1,0 +1,93 @@
+import Foundation
+
+struct HostedComicArchive: Decodable, Sendable {
+    struct Page: Decodable, Sendable {
+        let first: Int
+        let last: Int
+        let path: String
+    }
+
+    let schema_version: Int
+    let earliest: Int
+    let latest: Comic
+    let missing: Set<Int>
+    let pages: [Page]
+
+    private struct Configuration: Decodable {
+        let archiveOrigin: URL
+    }
+
+    private static let origin: URL? = {
+        guard let file = Bundle.main.url(forResource: "ReaderConfiguration", withExtension: "plist"),
+              let data = try? Data(contentsOf: file),
+              let config = try? PropertyListDecoder().decode(Configuration.self, from: data),
+              config.archiveOrigin.scheme == "https",
+              config.archiveOrigin.host != nil,
+              config.archiveOrigin.user == nil,
+              config.archiveOrigin.password == nil,
+              config.archiveOrigin.query == nil,
+              config.archiveOrigin.fragment == nil,
+              ["", "/"].contains(config.archiveOrigin.path) else { return nil }
+        return config.archiveOrigin
+    }()
+
+    static var isConfigured: Bool { origin != nil }
+
+    static func decode(_ data: Data) throws -> Self {
+        let archive = try JSONDecoder().decode(Self.self, from: data)
+        guard archive.schema_version == 1, archive.earliest == 1,
+              (1...100_000).contains(archive.latest.num),
+              archive.missing.allSatisfy({ (1...archive.latest.num).contains($0) }),
+              !archive.missing.contains(archive.latest.num) else {
+            throw URLError(.cannotDecodeContentData)
+        }
+        var expected = archive.earliest
+        for page in archive.pages {
+            guard page.first == expected, page.last >= page.first, page.last <= archive.latest.num,
+                  page.last - page.first < 100,
+                  page.path.wholeMatch(of: #/\/v1\/pages\/[0-9]+-[a-f0-9]{64}\.json/#) != nil else {
+                throw URLError(.cannotDecodeContentData)
+            }
+            expected = page.last + 1
+        }
+        guard expected == archive.latest.num + 1 else { throw URLError(.cannotDecodeContentData) }
+        return archive
+    }
+
+    static func fetchManifest(revalidate: Bool) async throws -> (Self, Data) {
+        let data = try await fetch("/v1/manifest.json", revalidate: revalidate)
+        return (try decode(data), data)
+    }
+
+    func fetchPage(containing number: Int) async throws -> [Comic] {
+        guard let page = pages.first(where: { ($0.first...$0.last).contains(number) }) else {
+            throw URLError(.fileDoesNotExist)
+        }
+        struct Response: Decodable {
+            let first: Int
+            let last: Int
+            let comics: [Comic]
+        }
+        let response = try JSONDecoder().decode(Response.self, from: try await Self.fetch(page.path))
+        let expected = Set(page.first...page.last).subtracting(missing)
+        guard response.first == page.first, response.last == page.last,
+              response.comics.count == expected.count,
+              Set(response.comics.map(\.num)) == expected else {
+            throw URLError(.cannotDecodeContentData)
+        }
+        return response.comics
+    }
+
+    private static func fetch(_ path: String, revalidate: Bool = false) async throws -> Data {
+        guard let origin, let url = URL(string: path, relativeTo: origin)?.absoluteURL else {
+            throw URLError(.badURL)
+        }
+        var request = URLRequest(url: url, timeoutInterval: 15)
+        if revalidate { request.setValue("no-cache", forHTTPHeaderField: "Cache-Control") }
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        if http.statusCode == 404 { throw URLError(.fileDoesNotExist) }
+        guard http.statusCode == 200 else { throw URLError(.badServerResponse) }
+        return data
+    }
+}

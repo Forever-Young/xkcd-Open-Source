@@ -1,0 +1,405 @@
+import SwiftUI
+
+private let ink = Color.black
+private let paperBlue = Color(red: 0.61, green: 0.69, blue: 0.82)
+
+private struct ComicWaterfall: Layout {
+    var spacing: CGFloat = 9
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? 390
+        let columnWidth = (width - spacing) / 2
+        var heights = [CGFloat.zero, CGFloat.zero]
+        for subview in subviews {
+            let column = heights[0] <= heights[1] ? 0 : 1
+            let height = subview.sizeThatFits(.init(width: columnWidth, height: nil)).height
+            heights[column] += height + spacing
+        }
+        return CGSize(width: width, height: max((heights.max() ?? 0) - spacing, 0))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let columnWidth = (bounds.width - spacing) / 2
+        var heights = [CGFloat.zero, CGFloat.zero]
+        for subview in subviews {
+            let column = heights[0] <= heights[1] ? 0 : 1
+            let height = subview.sizeThatFits(.init(width: columnWidth, height: nil)).height
+            subview.place(at: CGPoint(x: bounds.minX + CGFloat(column) * (columnWidth + spacing), y: bounds.minY + heights[column]), proposal: .init(width: columnWidth, height: height))
+            heights[column] += height + spacing
+        }
+    }
+}
+
+struct ComicLibraryView: View {
+    @EnvironmentObject private var library: ComicLibrary
+    @State private var search = ""
+    @State private var searchVisible = false
+    @State private var filter: Filter = .all
+    @State private var selectedNumber: Int?
+    @State private var showSettings = false
+    @State private var showJump = false
+    @State private var showReadRange = false
+    @State private var jumpText = ""
+    @State private var visibleLimit = 120
+
+    private enum Filter: String, CaseIterable { case all = "All comics", unread = "Unread", favorites = "Favorites" }
+
+    private var displayed: [Comic] {
+        library.sortedComics.filter { comic in
+            (filter == .all || (filter == .unread && !library.read.contains(comic.num)) || (filter == .favorites && library.favorites.contains(comic.num))) &&
+            (search.isEmpty || String(comic.num).contains(search) || comic.title.localizedCaseInsensitiveContains(search) || comic.alt.localizedCaseInsensitiveContains(search))
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                HStack(spacing: 8) {
+                    Button { withAnimation { searchVisible.toggle() }; if !searchVisible { search = "" } } label: {
+                        Image(systemName: "magnifyingglass").font(.system(size: 25, weight: .light)).frame(width: 44, height: 52)
+                    }
+                    Spacer(minLength: 0)
+                    Text("xkcd: open source")
+                        .font(.custom("xkcd-Regular", size: 24))
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                    Spacer(minLength: 0)
+                    Menu {
+                        Picker("Show", selection: $filter) {
+                            ForEach(Filter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        }
+                        Divider()
+                        Button("Random comic") { selectedNumber = Int.random(in: 1...max(library.latestNumber, 1)) }
+                        Button("Jump to number") { showJump = true }
+                        if let bookmark = library.bookmark { Button("Go to marked comic (#" + String(bookmark) + ")") { selectedNumber = bookmark } }
+                        Button("Mark all comics as read") { library.markAllAsRead() }
+                        Button("Change read status…") { showReadRange = true }
+                        Button("About") { showSettings = true }
+                    } label: {
+                        Image(systemName: "line.3.horizontal").font(.system(size: 25, weight: .medium)).frame(width: 44, height: 52)
+                    }
+                }
+                .foregroundStyle(ink)
+                .padding(.horizontal, 8)
+                .background(.white)
+                if searchVisible {
+                    TextField("Search title, alt text, or number", text: $search)
+                        .textFieldStyle(.roundedBorder)
+                        .foregroundStyle(.black)
+                        .tint(.black)
+                        .colorScheme(.light)
+                        .padding(.horizontal, 10).padding(.bottom, 8)
+                        .background(.white)
+                }
+                ScrollView {
+                    VStack(spacing: 10) {
+                        if let error = library.errorMessage {
+                            Text(error).font(.footnote).foregroundStyle(.red).padding(8)
+
+                        }
+                        ComicWaterfall(spacing: 9) {
+                            ForEach(Array(displayed.prefix(visibleLimit))) { comic in
+                                ComicTile(comic: comic, read: library.read.contains(comic.num), favorite: library.favorites.contains(comic.num),
+                                          onOpen: { selectedNumber = comic.num }, onToggleRead: { library.toggleRead(comic.num) })
+                            }
+                        }
+                        if displayed.count > visibleLimit {
+                            Button("Show more loaded comics") { visibleLimit += 60 }
+                                .frame(maxWidth: .infinity).padding(14)
+                                .background(.white, in: RoundedRectangle(cornerRadius: 9))
+                        }
+                        if filter == .all && search.isEmpty && library.hasMissingComics && !displayed.isEmpty {
+                            Button { visibleLimit += 30; Task { await library.loadOlder() } } label: {
+                                HStack { if library.isLoading { ProgressView() }; Text(library.isLoading ? "Loading…" : "Load older comics") }
+                                    .frame(maxWidth: .infinity).padding(14).background(.white, in: RoundedRectangle(cornerRadius: 9))
+                            }.disabled(library.isLoading)
+                        }
+                        if displayed.isEmpty && library.isLoading { ProgressView("Loading comics…").padding(40) }
+                        if displayed.isEmpty && !library.isLoading { Text("No comics found").foregroundStyle(.secondary).padding(40) }
+                    }.padding(8)
+                }
+                .background(paperBlue)
+                .refreshable { await library.refresh() }
+            }
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(item: $selectedNumber) { number in ComicDetailView(number: number) }
+            .sheet(isPresented: $showSettings) { SettingsView() }
+            .sheet(isPresented: $showReadRange) { ReadRangeView() }
+            .alert("Jump to comic", isPresented: $showJump) {
+                TextField("Number", text: $jumpText).keyboardType(.numberPad)
+                Button("Open") { if let number = Int(jumpText), number > 0, number <= library.latestNumber { selectedNumber = number }; jumpText = "" }
+                Button("Cancel", role: .cancel) { jumpText = "" }
+            } message: { Text("Enter a number from 1 to " + String(library.latestNumber) + ".") }
+        }
+        .tint(ink)
+        .preferredColorScheme(.light)
+    }
+}
+
+private struct ComicTile: View {
+    let comic: Comic
+    let read: Bool
+    let favorite: Bool
+    let onOpen: () -> Void
+    let onToggleRead: () -> Void
+    var body: some View {
+        ZStack(alignment: .bottomTrailing) {
+            Color.white
+            Button(action: onOpen) {
+                AsyncImage(url: comic.imageURL) { image in
+                    image.resizable().aspectRatio(contentMode: .fit)
+                        .frame(maxWidth: .infinity)
+                        .padding(9)
+                } placeholder: {
+                    ProgressView().frame(maxWidth: .infinity).frame(height: 150)
+                }
+            }
+            .buttonStyle(.plain)
+            if read { Color.white.opacity(0.38).allowsHitTesting(false) }
+            Button(action: onToggleRead) {
+                Text(String(comic.num))
+                    .font(.custom("xkcd-Regular", size: 10))
+                    .foregroundStyle(.white)
+                    .frame(width: 40, height: 40)
+                    .background(read ? Color.gray : paperBlue, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Mark comic \(comic.num) as \(read ? "unread" : "read")")
+            .padding(4)
+            if favorite {
+                Image(systemName: "heart.fill")
+                    .font(.system(size: 16))
+                    .foregroundStyle(.red)
+                    .padding(8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(minHeight: 125)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(.black, lineWidth: 1.2))
+        .accessibilityLabel("Comic \(comic.num), \(comic.title)\(read ? ", read" : "")")
+    }
+}
+
+struct ComicDetailView: View {
+    @EnvironmentObject private var library: ComicLibrary
+    @Environment(\.dismiss) private var dismiss
+    @State private var number: Int
+    @State private var comic: Comic?
+    @State private var showAlt = false
+    @State private var isFetching = false
+
+    init(number: Int) { _number = State(initialValue: number) }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                Button { dismiss() } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 26, weight: .light))
+                        .frame(width: 56, height: 56)
+                }
+                Spacer(minLength: 0)
+                Text((comic?.title ?? "#" + String(number)).uppercased())
+                    .font(.custom("xkcd-Regular", size: 22))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.65)
+                Spacer(minLength: 0)
+                if let comic {
+                    ShareLink(item: comic.pageURL) {
+                        Image(systemName: "square.and.arrow.up")
+                            .font(.system(size: 25, weight: .light))
+                            .frame(width: 56, height: 56)
+                    }
+                } else {
+                    Color.clear.frame(width: 56, height: 56)
+                }
+            }
+            .foregroundStyle(.black)
+            .background(.white)
+            Divider()
+
+            ZStack {
+                VStack(spacing: 0) {
+                    Group {
+                        if let comic {
+                            if let url = comic.imageURL, !url.hasDirectoryPath {
+                                ZoomableComicImage(url: url)
+                            } else {
+                                Link("Open comic on xkcd.com", destination: comic.pageURL)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            }
+                        } else if isFetching {
+                            ProgressView("Loading comic #" + String(number))
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        } else {
+                            ContentUnavailableView {
+                                Label("Comic unavailable", systemImage: "wifi.exclamationmark")
+                            } actions: {
+                                Link("Open on xkcd.com", destination: URL(string: "https://xkcd.com/\(number)/")!)
+                            }
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
+                    }
+                    controls
+                }
+
+                if showAlt, let comic {
+                    Color.black.opacity(0.72)
+                        .onTapGesture { showAlt = false }
+                    VStack(spacing: 0) {
+                        HStack(alignment: .top) {
+                            Text("#" + String(comic.num) + "\n" + comic.date)
+                                .font(.custom("xkcd-Regular", size: 19))
+                                .foregroundStyle(.white)
+                            Spacer()
+                            Link(destination: URL(string: "https://www.explainxkcd.com/wiki/index.php/" + String(comic.num))!) {
+                                Text("EXPLAIN")
+                                    .font(.custom("xkcd-Regular", size: 17))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 14).padding(.vertical, 10)
+                                    .background(paperBlue, in: RoundedRectangle(cornerRadius: 4))
+                                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(.white, lineWidth: 1))
+                            }
+                        }
+                        Spacer()
+                        Text(comic.alt.isEmpty ? "No alt text" : comic.alt)
+                            .font(.custom("xkcd-Regular", size: 21))
+                            .foregroundStyle(.white)
+                            .multilineTextAlignment(.center)
+                            .padding(20)
+                            .frame(maxWidth: .infinity)
+                            .background(paperBlue, in: RoundedRectangle(cornerRadius: 7))
+                            .overlay(RoundedRectangle(cornerRadius: 7).stroke(.white, lineWidth: 1.5))
+                            .onTapGesture { showAlt = false }
+                        Spacer()
+                    }
+                    .padding(16)
+                }
+            }
+        }
+        .background(.white)
+        .foregroundStyle(.black)
+        .toolbar(.hidden, for: .navigationBar)
+        .preferredColorScheme(.light)
+        .task(id: number) {
+            isFetching = true
+            comic = await library.comic(number: number)
+            if comic != nil { library.read.insert(number) }
+            isFetching = false
+        }
+    }
+
+    private var controls: some View {
+        HStack(spacing: 0) {
+            Button { move(-1) } label: { Image("prev").resizable().scaledToFit().frame(width: 30, height: 30) }
+                .disabled(number <= 1).opacity(number <= 1 ? 0.35 : 1)
+            Spacer(minLength: 0)
+            Button { library.bookmark = number } label: {
+                Image(library.bookmark == number ? "bookmark" : "bookmark_off")
+                    .resizable().scaledToFit().frame(width: 38, height: 38)
+            }
+            Spacer(minLength: 0)
+            Button { library.toggleFavorite(number) } label: {
+                Image(library.favorites.contains(number) ? "favorite" : "favorite_off")
+                    .resizable().scaledToFit().frame(width: 38, height: 38)
+            }
+            Spacer(minLength: 0)
+            Button { moveToRandom() } label: { Image("r4").resizable().scaledToFit().frame(width: 36, height: 36) }
+            Spacer(minLength: 0)
+            Button { showAlt.toggle() } label: { Text("ALT").font(.custom("xkcd-Regular", size: 21)) }
+            Spacer(minLength: 0)
+            Button { move(1) } label: { Image("next").resizable().scaledToFit().frame(width: 30, height: 30) }
+                .disabled(number >= library.latestNumber).opacity(number >= library.latestNumber ? 0.35 : 1)
+        }
+        .buttonStyle(.plain)
+        .frame(height: 70)
+        .padding(.horizontal, 20)
+        .background(.white)
+    }
+
+    private func move(_ step: Int) {
+        showAlt = false
+        comic = nil
+        number += step
+    }
+
+    private func moveToRandom() {
+        guard library.latestNumber > 0 else { return }
+        showAlt = false
+        comic = nil
+        number = Int.random(in: 1...library.latestNumber)
+    }
+}
+
+private struct ReadRangeView: View {
+    @EnvironmentObject private var library: ComicLibrary
+    @Environment(\.dismiss) private var dismiss
+    @State private var markRead = true
+    @State private var fromText = "1"
+    @State private var toText = ""
+
+    private var range: (Int, Int)? {
+        guard let first = Int(fromText), let last = Int(toText),
+              first >= 1, first <= last, last <= library.latestNumber else { return nil }
+        return (first, last)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("Set comics to", selection: $markRead) {
+                        Text("Read").tag(true)
+                        Text("Unread").tag(false)
+                    }
+                    .pickerStyle(.segmented)
+                } header: { Text("Read status") }
+                Section {
+                    TextField("From", text: $fromText).keyboardType(.numberPad)
+                    TextField("Through", text: $toText).keyboardType(.numberPad)
+                } header: { Text("Comic numbers") } footer: {
+                    Text("Available range: 1–\(library.latestNumber). Comic #404 does not exist.")
+                }
+                Section {
+                    Button("Apply") {
+                        guard let (first, last) = range else { return }
+                        library.setReadStatus(markRead, from: first, through: last)
+                        dismiss()
+                    }
+                    .disabled(range == nil)
+                }
+            }
+            .navigationTitle("Change read status")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("Cancel") { dismiss() } }
+            .onAppear { if toText.isEmpty { toText = String(library.latestNumber) } }
+        }
+        .presentationDetents([.medium, .large])
+        .preferredColorScheme(.light)
+    }
+}
+
+private struct SettingsView: View {
+    @EnvironmentObject private var library: ComicLibrary
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("About") {
+                    Link("xkcd.com", destination: URL(string: "https://xkcd.com")!)
+                    Link("Comic license", destination: URL(string: "https://xkcd.com/license.html")!)
+                    Link("Original reader by Michael Amaral", destination: URL(string: "https://github.com/mamaral/xkcd-Open-Source")!)
+                    if let url = Bundle.main.url(forResource: "LICENSE", withExtension: "txt"),
+                       let notice = try? String(contentsOf: url, encoding: .utf8) {
+                        NavigationLink("Reader license") {
+                            ScrollView { Text(notice).padding() }.navigationTitle("Reader license")
+                        }
+                    }
+                    Text("Comics by Randall Munroe.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }.navigationTitle("Settings").toolbar { Button("Done") { dismiss() } }
+        }
+    }
+}

@@ -14,3 +14,6 @@ Podfile.lock
 Pods/*
 build/
 *.gcno
+
+# Local archive configuration
+/ModernXKCD/ReaderConfiguration.plist
