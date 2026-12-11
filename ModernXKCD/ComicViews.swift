@@ -11,6 +11,7 @@ struct ComicLibraryView: View {
     @State private var filter: Filter = .all
     @State private var selectedNumber: Int?
     @State private var showSettings = false
+    @State private var showNotificationOnboarding = false
     @State private var showJump = false
     @State private var showReadRange = false
     @State private var jumpText = ""
@@ -106,6 +107,18 @@ struct ComicLibraryView: View {
                 guard let number else { return }
                 selectedNumber = number
                 notifications.openedComic = nil
+            }
+            .task(id: library.comics.isEmpty) {
+                guard !library.comics.isEmpty else { return }
+                if await notifications.shouldOfferOnboarding() {
+                    showNotificationOnboarding = true
+                }
+            }
+            .alert("Get new comic alerts?", isPresented: $showNotificationOnboarding) {
+                Button("Enable alerts") { Task { await notifications.setEnabled(true) } }
+                Button("Not now", role: .cancel) {}
+            } message: {
+                Text("Get an alert when a new xkcd comic is published. You can change this in About.")
             }
             .sheet(isPresented: $showSettings) { SettingsView() }
             .sheet(isPresented: $showReadRange) { ReadRangeView() }

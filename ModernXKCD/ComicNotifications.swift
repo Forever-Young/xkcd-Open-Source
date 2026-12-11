@@ -14,6 +14,7 @@ final class ComicNotifications: NSObject, ObservableObject {
     private let defaults = UserDefaults.standard
     private let topic = Bundle.main.object(forInfoDictionaryKey: "XKCDNotificationTopic") as? String ?? "xkcd-new-comics"
     private let cleanupKey = "comicAlertsCleanupPending"
+    private let onboardingKey = "comicAlertsOnboardingOffered"
     private var subscriptionKey: String { "comicAlertsSubscription.\(topic)" }
     private var changingSubscription = false
     private var registration: String?
@@ -21,7 +22,17 @@ final class ComicNotifications: NSObject, ObservableObject {
 
     var isConfigured: Bool { Bundle.main.url(forResource: "GoogleService-Info", withExtension: "plist") != nil }
 
+    func shouldOfferOnboarding() async -> Bool {
+        guard isConfigured, !enabled, !defaults.bool(forKey: onboardingKey) else { return false }
+        let settings = await UNUserNotificationCenter.current().notificationSettings()
+        guard !Task.isCancelled, settings.authorizationStatus == .notDetermined,
+              !enabled, !defaults.bool(forKey: onboardingKey) else { return false }
+        defaults.set(true, forKey: onboardingKey)
+        return true
+    }
+
     func setEnabled(_ value: Bool) async {
+        defaults.set(true, forKey: onboardingKey)
         enabled = value
         defaults.set(value, forKey: "comicAlertsEnabled")
         status = ""
