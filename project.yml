@@ -9,20 +9,28 @@ settings:
     CODE_SIGN_STYLE: Automatic
     ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     MARKETING_VERSION: 3.0
-    CURRENT_PROJECT_VERSION: 12
+    CURRENT_PROJECT_VERSION: 13
+packages:
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk.git
+    exactVersion: 13.3.0
 targets:
   XKCDReaderPublic:
     type: application
     platform: iOS
     sources:
       - path: ModernXKCD
-        excludes: [Public-Info.plist, GoogleService-Info.plist]
+        excludes: [Public-Info.plist]
       - path: LICENSE.txt
         buildPhase: resources
+    dependencies:
+      - package: Firebase
+        product: FirebaseMessaging
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: name.f-y.xkcdreader
         GENERATE_INFOPLIST_FILE: NO
+        XKCD_NOTIFICATION_TOPIC: xkcd-new-comics
         INFOPLIST_FILE: ModernXKCD/Public-Info.plist
         CODE_SIGN_ENTITLEMENTS: ModernXKCD/XKCDReaderPublic.entitlements
 schemes:

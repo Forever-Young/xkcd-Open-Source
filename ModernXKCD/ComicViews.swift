@@ -31,6 +31,7 @@ private struct ComicWaterfall: Layout {
 }
 
 struct ComicLibraryView: View {
+    @ObservedObject private var notifications = ComicNotifications.shared
     @EnvironmentObject private var library: ComicLibrary
     @State private var search = ""
     @State private var searchVisible = false
@@ -122,6 +123,11 @@ struct ComicLibraryView: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(item: $selectedNumber) { number in ComicDetailView(number: number) }
+            .onChange(of: notifications.openedComic, initial: true) { _, number in
+                guard let number else { return }
+                selectedNumber = number
+                notifications.openedComic = nil
+            }
             .sheet(isPresented: $showSettings) { SettingsView() }
             .sheet(isPresented: $showReadRange) { ReadRangeView() }
             .alert("Jump to comic", isPresented: $showJump) {
@@ -381,11 +387,21 @@ private struct ReadRangeView: View {
 }
 
 private struct SettingsView: View {
+    @ObservedObject private var notifications = ComicNotifications.shared
     @EnvironmentObject private var library: ComicLibrary
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         NavigationStack {
             Form {
+                if notifications.isConfigured {
+                    Section("New comics") {
+                        Toggle("New comic alerts", isOn: Binding(
+                            get: { notifications.enabled },
+                            set: { enabled in Task { await notifications.setEnabled(enabled) } }
+                        ))
+                        if !notifications.status.isEmpty { Text(notifications.status).font(.footnote) }
+                    }
+                }
                 Section("About") {
                     Link("xkcd.com", destination: URL(string: "https://xkcd.com")!)
                     Link("Comic license", destination: URL(string: "https://xkcd.com/license.html")!)

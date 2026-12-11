@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct XKCDReaderApp: App {
+    @UIApplicationDelegateAdaptor(ComicNotificationDelegate.self) private var notificationsDelegate
     @StateObject private var library = ComicLibrary()
     @Environment(\.scenePhase) private var scenePhase
 
@@ -10,11 +11,17 @@ struct XKCDReaderApp: App {
             ComicLibraryView()
                 .environmentObject(library)
                 .task {
-                    await library.refreshOnForeground()
+                    async let refresh: Void = library.refreshOnForeground()
+                    await ComicNotifications.shared.reconcilePermission()
+                    await refresh
                 }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
-                        Task { await library.refreshOnForeground() }
+                        Task {
+                            async let refresh: Void = library.refreshOnForeground()
+                            await ComicNotifications.shared.reconcilePermission()
+                            await refresh
+                        }
                     }
                 }
         }

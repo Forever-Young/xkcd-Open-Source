@@ -15,5 +15,6 @@ Pods/*
 build/
 *.gcno
 
-# Local archive configuration
+# Local archive and Firebase configuration
 /ModernXKCD/ReaderConfiguration.plist
+/ModernXKCD/GoogleService-Info.plist
