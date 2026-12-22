@@ -52,8 +52,50 @@ struct ComicThumbnail: View {
     }
 }
 
-struct ZoomableComicImage: UIViewRepresentable {
+/// Loads one comic image, with progress and a retry when it fails.
+struct ComicImage: View {
     let url: URL
+    let onShow: () -> Void
+
+    private struct Request: Hashable {
+        let url: URL
+        let attempt: Int
+    }
+
+    @State private var image: UIImage?
+    @State private var failed = false
+    @State private var attempt = 0
+
+    var body: some View {
+        Group {
+            if let image {
+                ZoomableComicImage(image: image)
+            } else if failed {
+                ContentUnavailableView {
+                    Label("Couldn’t load the image", systemImage: "wifi.exclamationmark")
+                } actions: {
+                    Button("Try again") { attempt += 1 }
+                }
+            } else {
+                ProgressView("Loading image…")
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // SwiftUI cancels the download when the reader leaves or moves to another comic.
+        .task(id: Request(url: url, attempt: attempt)) {
+            image = nil
+            failed = false
+            let loaded = try? await UIImage(data: ComicImageLoader.data(from: url))
+            guard !Task.isCancelled else { return }
+            image = loaded
+            failed = loaded == nil
+            if loaded != nil { onShow() }
+        }
+    }
+}
+
+struct ZoomableComicImage: UIViewRepresentable {
+    let image: UIImage
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -68,32 +110,19 @@ struct ZoomableComicImage: UIViewRepresentable {
     }
 
     func updateUIView(_ view: ComicScrollView, context: Context) {
-        guard context.coordinator.loadedURL != url else { return }
-        context.coordinator.loadedURL = url
-        context.coordinator.task?.cancel()
-        view.imageView.image = nil
+        guard view.imageView.image !== image else { return }
         view.resetLayout()
-        context.coordinator.task = Task { @MainActor [weak view] in
-            do {
-                let data = try await ComicImageLoader.data(from: url)
-                guard !Task.isCancelled, let image = UIImage(data: data),
-                      context.coordinator.loadedURL == url else { return }
-                view?.imageView.image = image
-                view?.setNeedsLayout()
-            } catch { }
-        }
+        view.imageView.image = image
+        view.setNeedsLayout()
     }
 
     final class Coordinator: NSObject, UIScrollViewDelegate {
-        var loadedURL: URL?
-        var task: Task<Void, Never>?
         func viewForZooming(in scrollView: UIScrollView) -> UIView? {
             (scrollView as? ComicScrollView)?.imageView
         }
         func scrollViewDidZoom(_ scrollView: UIScrollView) {
             (scrollView as? ComicScrollView)?.centerImage()
         }
-        deinit { task?.cancel() }
     }
 }
 
@@ -157,10 +186,11 @@ final class ComicScrollView: UIScrollView {
         let widthScale = bounds.width / image.size.width
         let paddedWidthScale = (bounds.width - 2 * margin) / image.size.width
         let fit = min(paddedWidthScale, (bounds.height - 2 * margin) / image.size.height, 1)
-        // Keep ordinary pages intact. Long strips start at the first panel.
-        let tall = image.size.height >= 2 * image.size.width && image.size.height * paddedWidthScale > bounds.height
+        // Keep ordinary pages intact. Long strips start at the first panel, never enlarged past full size.
+        let stripScale = min(paddedWidthScale, 1)
+        let tall = image.size.height >= 2 * image.size.width && image.size.height * stripScale > bounds.height
         let relativeZoom = firstLayout ? 1 : oldScale / readingScale
-        readingScale = tall ? paddedWidthScale : fit
+        readingScale = tall ? stripScale : fit
         contentInset = tall ? UIEdgeInsets(top: margin, left: 0, bottom: margin, right: 0) : .zero
         maximumZoomScale = 8 * widthScale
         minimumZoomScale = fit

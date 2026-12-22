@@ -103,7 +103,7 @@ final class ComicLibrary: ObservableObject {
     @Published var bookmark: Int? {
         didSet {
             guard bookmark != oldValue else { return }
-            updateReadingState { $0.bookmark = ReadingState.Bookmark(number: bookmark, changedAt: Date()) }
+            updateReadingState { $0.bookmark.update(to: bookmark) }
         }
     }
 
@@ -198,10 +198,8 @@ final class ComicLibrary: ObservableObject {
 
         do {
             let (archive, data) = try await HostedComicArchive.fetchManifest(revalidate: !automatic)
-            hostedArchive = archive
-            defaults.set(data, forKey: manifestKey)
+            storeManifest(archive, data)
             defaults.set(now, forKey: latestCheckKey)
-            storeLatest(archive.latest)
         } catch {
             guard !Task.isCancelled else { return }
             if await checkDirectLatest(automatic: automatic, now: now) {
@@ -240,6 +238,7 @@ final class ComicLibrary: ObservableObject {
         guard !activeFetch, let next = nextMissingNumber else { return }
         activeFetch = true
         isLoading = true
+        errorMessage = nil
         defer { activeFetch = false; isLoading = false }
         if await comic(number: next) == nil {
             errorMessage = "Couldn’t load older comics. Try again."
@@ -268,9 +267,7 @@ final class ComicLibrary: ObservableObject {
                 errorMessage = "The archive download isn’t available yet."
                 return
             }
-            hostedArchive = archive
-            defaults.set(data, forKey: manifestKey)
-            storeLatest(archive.latest)
+            storeManifest(archive, data)
 
             for page in downloads {
                 let range = page.first...page.last
@@ -296,9 +293,39 @@ final class ComicLibrary: ObservableObject {
             .first { !archive.missing.contains($0) && comics[$0] == nil }
     }
 
+    func isMissing(_ number: Int) -> Bool {
+        number == 404 || hostedArchive?.missing.contains(number) == true
+    }
+
+    /// The nearest comic in the given direction, skipping numbers that were never published.
+    func neighbor(of number: Int, step: Int) -> Int? {
+        var next = number + step
+        while next >= 1, next <= latestNumber {
+            if !isMissing(next) { return next }
+            next += step
+        }
+        return nil
+    }
+
+    func randomNumber() -> Int? {
+        guard latestNumber > 0 else { return nil }
+        return (1...latestNumber).filter { !isMissing($0) }.randomElement()
+    }
+
+    private func storeManifest(_ archive: HostedComicArchive, _ data: Data) {
+        hostedArchive = archive
+        defaults.set(data, forKey: manifestKey)
+        storeLatest(archive.latest)
+    }
 
     func comic(number: Int) async -> Comic? {
         if let cached = comics[number] { return cached }
+        // An alert can announce a comic that is newer than the saved manifest.
+        if HostedComicArchive.isConfigured, number > (hostedArchive?.latest.num ?? 0),
+           let (archive, data) = try? await HostedComicArchive.fetchManifest(revalidate: true) {
+            storeManifest(archive, data)
+            if let cached = comics[number] { return cached }
+        }
         guard HostedComicArchive.isConfigured, let archive = hostedArchive,
               !archive.missing.contains(number),
               let page = archive.pages.first(where: { ($0.first...$0.last).contains(number) })
@@ -311,8 +338,7 @@ final class ComicLibrary: ObservableObject {
                 return try await archive.fetchPage(containing: number)
             } catch let error as URLError where error.code == .fileDoesNotExist {
                 let (replacement, data) = try await HostedComicArchive.fetchManifest(revalidate: true)
-                hostedArchive = replacement
-                defaults.set(data, forKey: manifestKey)
+                storeManifest(replacement, data)
                 return try await replacement.fetchPage(containing: number)
             }
         }
@@ -363,7 +389,8 @@ final class ComicLibrary: ObservableObject {
         let remoteData = cloud.data(forKey: Self.readingStateKey)
         let remote = ReadingState.decode(remoteData)
         if accountChanged {
-            readingState = remote ?? ReadingState()
+            // Keep this device's state when the new account has none, or none this build can read.
+            if let remote { readingState = remote }
         } else if let remote {
             readingState.merge(remote)
         }
@@ -419,6 +446,12 @@ private struct ReadingState: Codable, Equatable {
     struct Bookmark: Codable, Equatable {
         var number: Int?
         var changedAt: Date = .distantPast
+
+        mutating func update(to number: Int?) {
+            // Stay ahead of a synced change made on a device with a faster clock.
+            let next = Date(timeIntervalSinceReferenceDate: changedAt.timeIntervalSinceReferenceDate.nextUp)
+            self = Self(number: number, changedAt: max(Date(), next))
+        }
     }
 
     var read = Membership()

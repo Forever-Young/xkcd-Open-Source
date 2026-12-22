@@ -3,13 +3,21 @@ import SwiftUI
 private let ink = Color.black
 private let paperBlue = Color(red: 0.61, green: 0.69, blue: 0.82)
 
+/// One request to show a comic. A new identity resets the screen even for the same number.
+private struct ComicRoute: Hashable {
+    let number: Int
+    private let id = UUID()
+
+    init(_ number: Int) { self.number = number }
+}
+
 struct ComicLibraryView: View {
     @ObservedObject private var notifications = ComicNotifications.shared
     @EnvironmentObject private var library: ComicLibrary
     @State private var search = ""
     @State private var searchVisible = false
     @State private var filter: Filter = .all
-    @State private var selectedNumber: Int?
+    @State private var selected: ComicRoute?
     @State private var showSettings = false
     @State private var showNotificationOnboarding = false
     @State private var showJump = false
@@ -43,9 +51,10 @@ struct ComicLibraryView: View {
                             ForEach(Filter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                         }
                         Divider()
-                        Button("Random comic") { selectedNumber = Int.random(in: 1...max(library.latestNumber, 1)) }
+                        Button("Random comic") { selected = library.randomNumber().map(ComicRoute.init) }
+                            .disabled(library.latestNumber == 0)
                         Button("Jump to number") { showJump = true }
-                        if let bookmark = library.bookmark { Button("Go to marked comic (#" + String(bookmark) + ")") { selectedNumber = bookmark } }
+                        if let bookmark = library.bookmark { Button("Go to marked comic (#" + String(bookmark) + ")") { selected = ComicRoute(bookmark) } }
                         Button("Mark all comics as read") { library.markAllAsRead() }
                         Button("Change read status…") { showReadRange = true }
                         if library.canDownloadArchive {
@@ -80,7 +89,7 @@ struct ComicLibraryView: View {
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 9), count: 2), spacing: 9) {
                             ForEach(Array(displayed.prefix(visibleLimit))) { comic in
                                 ComicTile(comic: comic, read: library.read.contains(comic.num), favorite: library.favorites.contains(comic.num),
-                                          onOpen: { selectedNumber = comic.num }, onToggleRead: { library.toggleRead(comic.num) })
+                                          onOpen: { selected = ComicRoute(comic.num) }, onToggleRead: { library.toggleRead(comic.num) })
                             }
                         }
                         if displayed.count > visibleLimit {
@@ -102,10 +111,12 @@ struct ComicLibraryView: View {
                 .refreshable { await library.refresh() }
             }
             .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(item: $selectedNumber) { number in ComicDetailView(number: number) }
+            .navigationDestination(item: $selected) { route in ComicDetailView(number: route.number).id(route) }
             .onChange(of: notifications.openedComic, initial: true) { _, number in
                 guard let number else { return }
-                selectedNumber = number
+                showSettings = false
+                showReadRange = false
+                selected = ComicRoute(number)
                 notifications.openedComic = nil
             }
             .task(id: library.comics.isEmpty) {
@@ -124,7 +135,7 @@ struct ComicLibraryView: View {
             .sheet(isPresented: $showReadRange) { ReadRangeView() }
             .alert("Jump to comic", isPresented: $showJump) {
                 TextField("Number", text: $jumpText).keyboardType(.numberPad)
-                Button("Open") { if let number = Int(jumpText), number > 0, number <= library.latestNumber { selectedNumber = number }; jumpText = "" }
+                Button("Open") { if let number = Int(jumpText), number > 0, number <= library.latestNumber { selected = ComicRoute(number) }; jumpText = "" }
                 Button("Cancel", role: .cancel) { jumpText = "" }
             } message: { Text("Enter a number from 1 to " + String(library.latestNumber) + ".") }
         }
@@ -253,8 +264,8 @@ struct ComicDetailView: View {
                 VStack(spacing: 0) {
                     Group {
                         if let comic {
-                            if let url = comic.imageURL, !url.hasDirectoryPath {
-                                ZoomableComicImage(url: url)
+                            if let url = comic.imageURL {
+                                ComicImage(url: url) { library.read.insert(comic.num) }
                             } else {
                                 Link("Open comic on xkcd.com", destination: comic.pageURL)
                                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -264,7 +275,11 @@ struct ComicDetailView: View {
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                         } else {
                             ContentUnavailableView {
-                                Label("Comic unavailable", systemImage: "wifi.exclamationmark")
+                                if library.isMissing(number) {
+                                    Label("Comic #" + String(number) + " doesn’t exist", systemImage: "questionmark.square.dashed")
+                                } else {
+                                    Label("Comic unavailable", systemImage: "wifi.exclamationmark")
+                                }
                             } actions: {
                                 Link("Open on xkcd.com", destination: URL(string: "https://xkcd.com/\(number)/")!)
                             }
@@ -313,17 +328,24 @@ struct ComicDetailView: View {
         .toolbar(.hidden, for: .navigationBar)
         .preferredColorScheme(.light)
         .task(id: number) {
+            let requested = number
             isFetching = true
-            comic = await library.comic(number: number)
-            if comic != nil { library.read.insert(number) }
+            let loaded = await library.comic(number: requested)
+            // A slow load must not replace the comic the reader has moved on to.
+            guard !Task.isCancelled, requested == number else { return }
+            comic = loaded
+            // Comics with an image are marked read once it appears.
+            if let loaded, loaded.imageURL == nil { library.read.insert(requested) }
             isFetching = false
         }
     }
 
     private var controls: some View {
-        HStack(spacing: 0) {
-            Button { move(-1) } label: { Image("prev").resizable().scaledToFit().frame(width: 30, height: 30) }
-                .disabled(number <= 1).opacity(number <= 1 ? 0.35 : 1)
+        let previous = library.neighbor(of: number, step: -1)
+        let next = library.neighbor(of: number, step: 1)
+        return HStack(spacing: 0) {
+            Button { show(previous) } label: { Image("prev").resizable().scaledToFit().frame(width: 30, height: 30) }
+                .disabled(previous == nil).opacity(previous == nil ? 0.35 : 1)
             Spacer(minLength: 0)
             Button { library.bookmark = number } label: {
                 Image(library.bookmark == number ? "bookmark" : "bookmark_off")
@@ -335,12 +357,12 @@ struct ComicDetailView: View {
                     .resizable().scaledToFit().frame(width: 38, height: 38)
             }
             Spacer(minLength: 0)
-            Button { moveToRandom() } label: { Image("r4").resizable().scaledToFit().frame(width: 36, height: 36) }
+            Button { show(library.randomNumber()) } label: { Image("r4").resizable().scaledToFit().frame(width: 36, height: 36) }
             Spacer(minLength: 0)
             Button { showAlt.toggle() } label: { Text("ALT").font(.custom("xkcd-Regular", size: 21)) }
             Spacer(minLength: 0)
-            Button { move(1) } label: { Image("next").resizable().scaledToFit().frame(width: 30, height: 30) }
-                .disabled(number >= library.latestNumber).opacity(number >= library.latestNumber ? 0.35 : 1)
+            Button { show(next) } label: { Image("next").resizable().scaledToFit().frame(width: 30, height: 30) }
+                .disabled(next == nil).opacity(next == nil ? 0.35 : 1)
         }
         .buttonStyle(.plain)
         .frame(height: 70)
@@ -348,17 +370,11 @@ struct ComicDetailView: View {
         .background(.white)
     }
 
-    private func move(_ step: Int) {
+    private func show(_ target: Int?) {
+        guard let target, target != number else { return }
         showAlt = false
         comic = nil
-        number += step
-    }
-
-    private func moveToRandom() {
-        guard library.latestNumber > 0 else { return }
-        showAlt = false
-        comic = nil
-        number = Int.random(in: 1...library.latestNumber)
+        number = target
     }
 }
 
