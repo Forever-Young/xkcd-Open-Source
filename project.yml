@@ -8,8 +8,8 @@ settings:
     TARGETED_DEVICE_FAMILY: '1,2'
     CODE_SIGN_STYLE: Automatic
     ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-    MARKETING_VERSION: 3.0
-    CURRENT_PROJECT_VERSION: 13
+    MARKETING_VERSION: 3.2
+    CURRENT_PROJECT_VERSION: 20
 packages:
   Firebase:
     url: https://github.com/firebase/firebase-ios-sdk.git
