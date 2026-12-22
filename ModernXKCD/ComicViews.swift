@@ -133,6 +133,39 @@ struct ComicLibraryView: View {
     }
 }
 
+struct ComicPreview: View {
+    let image: Image
+
+    var body: some View {
+        PreviewLayout {
+            image.resizable().scaledToFit()
+            Label("Continues", systemImage: "arrow.down")
+                .font(.caption2.weight(.medium))
+                .padding(5)
+                .background(.white, in: Capsule())
+                .accessibilityHidden(true)
+        }
+        .clipped()
+        .padding(9)
+    }
+
+    private struct PreviewLayout: Layout {
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            let size = subviews[0].sizeThatFits(.init(width: proposal.width, height: nil))
+            return CGSize(width: size.width, height: min(size.height, 1.5 * size.width))
+        }
+
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            let widthOnly = ProposedViewSize(width: bounds.width, height: nil)
+            subviews[0].place(at: bounds.origin, proposal: widthOnly)
+            let cropped = subviews[0].sizeThatFits(widthOnly).height > bounds.height + 0.5
+            // Keep the indicator outside the clip when the whole comic fits.
+            subviews[1].place(at: CGPoint(x: bounds.minX, y: cropped ? bounds.maxY : bounds.minY),
+                              anchor: .bottomLeading, proposal: .unspecified)
+        }
+    }
+}
+
 private struct ComicTile: View {
     let comic: Comic
     let read: Bool
@@ -141,11 +174,16 @@ private struct ComicTile: View {
     let onToggleRead: () -> Void
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
-            Color.white
             Button(action: onOpen) {
-                ComicThumbnail(url: comic.imageURL)
+                ZStack {
+                    Color.white
+                    ComicThumbnail(url: comic.imageURL)
+                }
+                .frame(maxWidth: .infinity, minHeight: 125, maxHeight: .infinity)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Comic \(comic.num), \(comic.title)\(read ? ", read" : "")")
             if read { Color.white.opacity(0.38).allowsHitTesting(false) }
             Button(action: onToggleRead) {
                 Text(String(comic.num))
@@ -161,6 +199,7 @@ private struct ComicTile: View {
                 Image(systemName: "heart.fill")
                     .font(.system(size: 16))
                     .foregroundStyle(.red)
+                    .allowsHitTesting(false)
                     .padding(8)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
@@ -168,8 +207,7 @@ private struct ComicTile: View {
         .frame(maxWidth: .infinity)
         .frame(minHeight: 125)
         .clipShape(RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(.black, lineWidth: 1.2))
-        .accessibilityLabel("Comic \(comic.num), \(comic.title)\(read ? ", read" : "")")
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(.black, lineWidth: 1.2).allowsHitTesting(false))
     }
 }
 

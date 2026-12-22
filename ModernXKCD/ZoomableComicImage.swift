@@ -29,8 +29,7 @@ struct ComicThumbnail: View {
     var body: some View {
         Group {
             if let image {
-                Image(uiImage: image).resizable().aspectRatio(contentMode: .fit)
-                    .frame(maxWidth: .infinity).padding(9)
+                ComicPreview(image: Image(uiImage: image))
             } else if url == nil || failed {
                 Image(systemName: "photo").frame(maxWidth: .infinity).frame(height: 150)
             } else {
@@ -61,8 +60,7 @@ struct ZoomableComicImage: UIViewRepresentable {
     func makeUIView(context: Context) -> ComicScrollView {
         let view = ComicScrollView()
         view.delegate = context.coordinator
-        view.minimumZoomScale = 1
-        view.maximumZoomScale = 8
+        view.contentInsetAdjustmentBehavior = .never
         view.bouncesZoom = true
         view.backgroundColor = .white
         view.addSubview(view.imageView)
@@ -74,7 +72,7 @@ struct ZoomableComicImage: UIViewRepresentable {
         context.coordinator.loadedURL = url
         context.coordinator.task?.cancel()
         view.imageView.image = nil
-        view.zoomScale = 1
+        view.resetLayout()
         context.coordinator.task = Task { @MainActor [weak view] in
             do {
                 let data = try await ComicImageLoader.data(from: url)
@@ -108,23 +106,77 @@ final class ComicScrollView: UIScrollView {
         imageView.isUserInteractionEnabled = true
         showsHorizontalScrollIndicator = false
         showsVerticalScrollIndicator = false
+
+        let reset = UITapGestureRecognizer(target: self, action: #selector(resetReadingView))
+        reset.numberOfTapsRequired = 2
+        addGestureRecognizer(reset)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
+    private var viewport = CGSize.zero
+    private var readingScale: CGFloat = 1
+
+    private let margin: CGFloat = 12
+
+    @objc func resetReadingView() {
+        guard imageView.image != nil, viewport != .zero else { return }
+        zoomScale = readingScale
+        centerImage()
+        contentOffset = CGPoint(x: 0, y: -contentInset.top)
+    }
+
+    func resetLayout() {
+        contentInset = .zero
+        viewport = .zero
+        minimumZoomScale = 0.001
+        maximumZoomScale = 8
+        zoomScale = 1
+        contentOffset = .zero
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
-        guard let image = imageView.image, bounds.width > 0, bounds.height > 0 else { return }
-        if zoomScale == minimumZoomScale {
-            let scale = min((bounds.width - 24) / image.size.width,
-                            (bounds.height - 24) / image.size.height, 1)
-            let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-            if imageView.bounds.size != size {
-                imageView.frame = CGRect(origin: .zero, size: size)
-                contentSize = size
-            }
+        guard let image = imageView.image, bounds.width > 2 * margin, bounds.height > 2 * margin else { return }
+        guard viewport != bounds.size else {
+            centerImage()
+            return
         }
+
+        let firstLayout = viewport == .zero
+        let oldScale = zoomScale
+        let overview = !firstLayout && abs(oldScale - minimumZoomScale) < 0.0001
+        let focus = imageView.convert(CGPoint(x: contentOffset.x + viewport.width / 2,
+                                              y: contentOffset.y + viewport.height / 2), from: self)
+        viewport = bounds.size
+        if firstLayout {
+            imageView.frame = CGRect(origin: .zero, size: image.size)
+            contentSize = image.size
+        }
+
+        let widthScale = bounds.width / image.size.width
+        let paddedWidthScale = (bounds.width - 2 * margin) / image.size.width
+        let fit = min(paddedWidthScale, (bounds.height - 2 * margin) / image.size.height, 1)
+        // Keep ordinary pages intact. Long strips start at the first panel.
+        let tall = image.size.height >= 2 * image.size.width && image.size.height * paddedWidthScale > bounds.height
+        let relativeZoom = firstLayout ? 1 : oldScale / readingScale
+        readingScale = tall ? paddedWidthScale : fit
+        contentInset = tall ? UIEdgeInsets(top: margin, left: 0, bottom: margin, right: 0) : .zero
+        maximumZoomScale = 8 * widthScale
+        minimumZoomScale = fit
+        if firstLayout {
+            resetReadingView()
+            return
+        }
+        zoomScale = overview ? fit : min(maximumZoomScale, max(fit, readingScale * relativeZoom))
         centerImage()
+
+        let point = imageView.convert(focus, to: self)
+        contentOffset = CGPoint(
+            x: max(0, min(point.x - bounds.width / 2, contentSize.width - bounds.width)),
+            y: max(-contentInset.top, min(point.y - bounds.height / 2,
+                                          contentSize.height - bounds.height + contentInset.bottom))
+        )
     }
 
     func centerImage() {
